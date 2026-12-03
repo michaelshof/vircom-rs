@@ -13,17 +13,36 @@ Protocol reconstructed from `../binary/VirCom_en.exe` (UDP `:1092`, `ZL` magic).
 
 ```bash
 cargo build --release
-# binary: target/release/vircom
+# CLI:  target/release/vircom
+# GUI:  target/release/vircom-gui
 ```
 
-Tagged releases (`v*`) build multi-platform binaries in CI and attach them to the GitHub Release (Linux x86_64/ARM64, macOS Intel/Apple Silicon, Windows x86_64).
+CLI-only (no egui):
+
+```bash
+cargo build --release --no-default-features --bin vircom
+```
+
+Tagged releases (`v*`) build multi-platform `vircom` + `vircom-gui` archives in CI and attach them to the GitHub Release (Linux x86_64/ARM64, macOS Intel/Apple Silicon, Windows x86_64).
 
 Day-to-day:
 
 ```bash
 cargo run -- discover
 cargo run -- device-get --ip 172.16.8.55
+cargo run --bin vircom-gui
 ```
+
+## GUI
+
+`vircom-gui` is a desktop Device Manage UI (egui) over the same UDP protocol:
+
+- **Search** — broadcast discover, pick a device from the list
+- Edit network / serial / advanced / framing / RS-485 fields
+- **Write settings to device** / **Load settings from device**
+- Window title and header show `v` + crate version
+
+UDP work runs on a background thread so the window stays responsive.
 
 ## Commands
 

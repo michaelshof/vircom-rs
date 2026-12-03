@@ -1,13 +1,29 @@
 [package]
 name = "vircom"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "ZLAN VirCom Device Manage over UDP (network-only clone from VirCom_en.exe RE)"
 license = "MIT"
 publish = false
+default-run = "vircom"
+
+[features]
+default = ["gui"]
+gui = ["dep:eframe", "dep:egui"]
+
+[[bin]]
+name = "vircom"
+path = "src/main.rs"
+
+[[bin]]
+name = "vircom-gui"
+path = "src/bin/vircom_gui.rs"
+required-features = ["gui"]
 
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+eframe = { version = "0.31", optional = true }
+egui = { version = "0.31", optional = true }

@@ -7,20 +7,18 @@
 //! Scope: UDP search + param GET/SET on `:1092` (`ZL` cmds 0x00/0x01/0x02).
 //! Host serial bridging / PTY / FabulaTech are intentionally out of scope for now.
 
-mod discover;
-
 use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
-use discover::RecordPatch;
 use std::net::Ipv4Addr;
 use std::time::Duration;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
+use vircom::discover::{self, RecordPatch};
 
 #[derive(Parser, Debug)]
 #[command(
     name = "vircom",
-    version = "0.1.0",
+    version = "0.2.0",
     about = "ZLAN device manage over UDP (network only)"
 )]
 struct Cli {
