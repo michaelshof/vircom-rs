@@ -16,6 +16,8 @@ cargo build --release
 # binary: target/release/vircom
 ```
 
+Tagged releases (`v*`) build multi-platform binaries in CI and attach them to the GitHub Release (Linux x86_64/ARM64, macOS Intel/Apple Silicon, Windows x86_64).
+
 Day-to-day:
 
 ```bash
