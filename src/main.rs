@@ -18,7 +18,7 @@ use vircom::discover::{self, RecordPatch, RS485_MULTI_HOST_NOTES};
 #[derive(Parser, Debug)]
 #[command(
     name = "vircom-cli",
-    version = "0.2.0",
+    version = env!("CARGO_PKG_VERSION"),
     about = "ZLAN device manage over UDP (network only)"
 )]
 struct Cli {

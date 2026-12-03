@@ -1,6 +1,6 @@
 [package]
 name = "vircom"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "ZLAN VirCom Device Manage over UDP (network-only clone from VirCom_en.exe RE)"
 license = "MIT"
