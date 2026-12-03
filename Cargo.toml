@@ -5,14 +5,14 @@ edition = "2021"
 description = "ZLAN VirCom Device Manage over UDP (network-only clone from VirCom_en.exe RE)"
 license = "MIT"
 publish = false
-default-run = "vircom"
+default-run = "vircom-cli"
 
 [features]
 default = ["gui"]
 gui = ["dep:eframe", "dep:egui"]
 
 [[bin]]
-name = "vircom"
+name = "vircom-cli"
 path = "src/main.rs"
 
 [[bin]]

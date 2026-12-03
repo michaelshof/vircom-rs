@@ -57,7 +57,7 @@ jobs:
           set -euo pipefail
           staging="vircom-${{ matrix.target }}"
           mkdir -p "$staging"
-          for bin in vircom vircom-gui; do
+          for bin in vircom-cli vircom-gui; do
             path="target/${{ matrix.target }}/release/${bin}"
             strip "$path" || true
             cp "$path" "$staging/"
@@ -73,7 +73,7 @@ jobs:
           set -euo pipefail
           staging="vircom-${{ matrix.target }}"
           mkdir -p "$staging"
-          cp "target/${{ matrix.target }}/release/vircom.exe" "$staging/"
+          cp "target/${{ matrix.target }}/release/vircom-cli.exe" "$staging/"
           cp "target/${{ matrix.target }}/release/vircom-gui.exe" "$staging/"
           cp README.md "$staging/"
           7z a "${staging}.zip" "$staging"

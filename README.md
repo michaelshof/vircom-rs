@@ -13,23 +13,23 @@ Protocol reconstructed from `../binary/VirCom_en.exe` (UDP `:1092`, `ZL` magic).
 
 ```bash
 cargo build --release
-# CLI:  target/release/vircom
+# CLI:  target/release/vircom-cli
 # GUI:  target/release/vircom-gui
 ```
 
 CLI-only (no egui):
 
 ```bash
-cargo build --release --no-default-features --bin vircom
+cargo build --release --no-default-features --bin vircom-cli
 ```
 
-Tagged releases (`v*`) build multi-platform `vircom` + `vircom-gui` archives in CI and attach them to the GitHub Release (Linux x86_64/ARM64, macOS Intel/Apple Silicon, Windows x86_64).
+Tagged releases (`v*`) build multi-platform `vircom-cli` + `vircom-gui` archives in CI and attach them to the GitHub Release (Linux x86_64/ARM64, macOS Intel/Apple Silicon, Windows x86_64).
 
 Day-to-day:
 
 ```bash
-cargo run -- discover
-cargo run -- device-get --ip 172.16.8.55
+cargo run --bin vircom-cli -- discover
+cargo run --bin vircom-cli -- device-get --ip 172.16.8.55
 cargo run --bin vircom-gui
 ```
 
@@ -51,8 +51,8 @@ UDP work runs on a background thread so the window stays responsive.
 Broadcasts a 170-byte `ZL` search probe and prints every reply.
 
 ```bash
-vircom discover
-vircom discover --timeout-ms 3000
+vircom-cli discover
+vircom-cli discover --timeout-ms 3000
 ```
 
 Example output:
@@ -70,9 +70,9 @@ Example output:
 Same data as VirCom’s Device Settings dialog (the 167-byte UDP record).
 
 ```bash
-vircom device-get --ip 172.16.8.55
-vircom device-get --mac 28:74:f9:6a:2c:76
-vircom device-get --ip 172.16.8.55 --hex   # also dump raw record
+vircom-cli device-get --ip 172.16.8.55
+vircom-cli device-get --mac 28:74:f9:6a:2c:76
+vircom-cli device-get --ip 172.16.8.55 --hex   # also dump raw record
 ```
 
 If several devices answer and you pass neither `--ip` nor `--mac`, the command errors so you pick one.
@@ -85,18 +85,18 @@ Reads the current record, patches fields, broadcasts `ZL|0x02|record` twice (Vir
 
 ```bash
 # keepalive 18 → 19
-vircom device-set --ip 172.16.8.55 --set-keepalive 19
+vircom-cli device-set --ip 172.16.8.55 --set-keepalive 19
 
 # device UART / modes (still over UDP — these are device params, not host serial)
-vircom device-set --ip 172.16.8.55 --set-baud 115200 --set-data-bits 8 --set-parity 0 --set-stop-bits 1
-vircom device-set --ip 172.16.8.55 --set-work-mode 0 --set-transfer-protocol 1
-vircom device-set --ip 172.16.8.55 --set-rs485-gateway 1 --set-rs485-wait-ms 3360 --set-rs485-idle-ms 20
+vircom-cli device-set --ip 172.16.8.55 --set-baud 115200 --set-data-bits 8 --set-parity 0 --set-stop-bits 1
+vircom-cli device-set --ip 172.16.8.55 --set-work-mode 0 --set-transfer-protocol 1
+vircom-cli device-set --ip 172.16.8.55 --set-rs485-gateway 1 --set-rs485-wait-ms 3360 --set-rs485-idle-ms 20
 ```
 
 Useful timing knobs when the device is slow after SET:
 
 ```bash
-vircom device-set --ip 172.16.8.55 --set-keepalive 18 --timeout-ms 3000 --settle-ms 3000
+vircom-cli device-set --ip 172.16.8.55 --set-keepalive 18 --timeout-ms 3000 --settle-ms 3000
 ```
 
 ## `--set-*` reference
@@ -120,12 +120,18 @@ vircom device-set --ip 172.16.8.55 --set-keepalive 18 --timeout-ms 3000 --settle
 | `--set-parity` | `0` None, `1` Odd, `2` Even, `3` Mark, `4` Space |
 | `--set-stop-bits` | `1` or `2` |
 | `--set-flow` | `0` None, `1` CTS/RTS, `2` DSR/DTR, `3` XON/XOFF |
-| `--set-rs485-idle-ms` | RS485 idle ms (bus-idle gate, More Advanced) |
+| `--set-rs485-idle-ms` | RS485 idle ms (bus-idle gate / Waveshare conflict gap) |
 | `--set-rs485-multi-host` | `0`/`1` — Enable RS485 Multi-Host |
-| `--set-rs485-wait-ms` | Max RS485 query wait ms (`32`..=`8191`; stored as `ms>>5`) |
+| `--set-rs485-wait-ms` | Instruction / max query wait ms (`32`..=`8191`; multiple of 32; stored as `ms>>5`) |
 | `--set-rs485-conflict` | `0`/`1` — Enable RS485 bus conflict detection |
 | `--set-rs485-gateway` | Modbus Gateway Type: `0` Auto query storage, `1` Multi-host non-storage, `2` Device Client & Slave, `3` Simple Modbus TCP to RTU |
 | `--set-send-param-min` | “Enable send parameter every N min” |
+
+Multi-host notes (also in `vircom-cli device-set --help` and the GUI RS-485 panel):
+
+1. Multi-host is always enabled when Protocol is Modbus TCP to RTU.
+2. Time out is always 0 when Multi-host is disabled.
+3. Time out only can be set as a multiple of 32 ms.
 
 UI “Restart for no data (s)” is not stored separately — VirCom shows `keepalive × 5`.
 
@@ -145,4 +151,4 @@ Field offsets and enum tables: [`../evidence/ui-field-map.txt`](../evidence/ui-f
 - Firmware upload / config flash
 - WiFi / multi-dest (deferred; this device has no WiFi)
 - WiFi and multi-dest (More Advanced) full mapping
-- Flag bit labels for `0x68` / `0x6e`
+- Flag bit labels for `0x6e` / Function Selection / Advanced Functions

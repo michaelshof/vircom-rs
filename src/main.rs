@@ -13,11 +13,11 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
-use vircom::discover::{self, RecordPatch};
+use vircom::discover::{self, RecordPatch, RS485_MULTI_HOST_NOTES};
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "vircom",
+    name = "vircom-cli",
     version = "0.2.0",
     about = "ZLAN device manage over UDP (network only)"
 )]
@@ -54,6 +54,7 @@ enum Command {
         hex: bool,
     },
     /// Set device settings (Modify Setting → UDP `ZL|0x02|record` ×2)
+    #[command(after_help = RS485_MULTI_HOST_NOTES)]
     DeviceSet {
         #[arg(long, default_value_t = 2000)]
         timeout_ms: u64,
@@ -122,18 +123,19 @@ enum Command {
         /// 1 or 2
         #[arg(long)]
         set_stop_bits: Option<u8>,
+        /// RS485 bus-idle gate ms (More Advanced / Waveshare conflict gap)
         #[arg(long)]
         set_rs485_idle_ms: Option<u8>,
-        /// 0/1 — Enable RS485 Multi-Host (More Advanced)
+        /// 0/1 — Enable RS485 Multi-Host (forced on for Modbus TCP↔RTU gateway types)
         #[arg(long)]
         set_rs485_multi_host: Option<u8>,
-        /// Max RS485 query wait ms (32..=8191, stored as ms>>5)
+        /// Instruction / max query wait ms; multiple of 32 (32..=8191; 0 when multi-host off)
         #[arg(long)]
         set_rs485_wait_ms: Option<u16>,
         /// 0/1 — Enable RS485 bus conflict detection
         #[arg(long)]
         set_rs485_conflict: Option<u8>,
-        /// 0 Auto query, 1 Multi-host non-storage, 2 Device Client & Slave, 3 Simple Modbus
+        /// 0 Auto query, 1 Multi-host non-storage, 2 Device Client & Slave, 3 Simple Modbus TCP to RTU
         #[arg(long)]
         set_rs485_gateway: Option<u8>,
         #[arg(long)]

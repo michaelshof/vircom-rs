@@ -1,4 +1,4 @@
-//! Desktop Device Manage GUI (egui) over the same UDP protocol as `vircom`.
+//! Desktop Device Manage GUI (egui) over the same UDP protocol as `vircom-cli`.
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, Stroke, Vec2};
 use std::net::Ipv4Addr;
@@ -6,7 +6,8 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::thread;
 use std::time::Duration;
 use vircom::discover::{
-    self, format_mac, FoundDevice, RecordPatch, DEVICE_BAUD_TABLE, DEVICE_MGMT_PORT,
+    self, format_mac, FoundDevice, RecordPatch, DEVICE_BAUD_TABLE, DEVICE_FUNCTION_BITS,
+    DEVICE_MGMT_PORT, RS485_MULTI_HOST_NOTES,
 };
 
 fn main() -> eframe::Result<()> {
@@ -98,6 +99,8 @@ struct SettingsForm {
     rs485_conflict: bool,
     rs485_gateway: u8,
     rs485_idle_ms: String,
+    /// Raw `0x68` capability flags (Function of the device).
+    functions_flags: u8,
 }
 
 impl SettingsForm {
@@ -137,6 +140,7 @@ impl SettingsForm {
             rs485_conflict: r.rs485_conflict.unwrap_or(false),
             rs485_gateway: r.rs485_gateway.unwrap_or(3),
             rs485_idle_ms: opt_num(r.rs485_idle_ms),
+            functions_flags: r.flags_0x68.unwrap_or(0),
         }
     }
 
@@ -458,9 +462,41 @@ impl VircomApp {
             field_row(ui, "Firmware", |ui| {
                 ui.add_enabled(
                     false,
-                    egui::TextEdit::singleline(&mut self.form.firmware),
+                    egui::TextEdit::singleline(&mut self.form.firmware)
+                        .desired_width(ui.available_width()),
                 );
             });
+        });
+
+        group(ui, "Function of the device (capabilities)", |ui| {
+            ui.label(
+                RichText::new("Firmware-reported features (read-only)")
+                    .color(MUTED)
+                    .italics(),
+            );
+            ui.add_space(4.0);
+            let flags = self.form.functions_flags;
+            egui::Grid::new("cap_grid")
+                .num_columns(2)
+                .spacing([24.0, 4.0])
+                .show(ui, |ui| {
+                    for (i, (bit, name)) in DEVICE_FUNCTION_BITS.iter().enumerate() {
+                        let mut checked = flags & (1 << bit) != 0;
+                        ui.add_enabled(false, egui::Checkbox::new(&mut checked, *name));
+                        if i % 2 == 1 {
+                            ui.end_row();
+                        }
+                    }
+                    if DEVICE_FUNCTION_BITS.len() % 2 == 1 {
+                        ui.end_row();
+                    }
+                });
+            ui.add_space(2.0);
+            ui.label(
+                RichText::new(format!("0x68 = 0x{flags:02x}"))
+                    .color(MUTED)
+                    .small(),
+            );
         });
 
         group(ui, "Network", |ui| {
@@ -635,6 +671,13 @@ impl VircomApp {
             field_row(ui, "Idle (ms)", |ui| {
                 grow_edit(ui, &mut self.form.rs485_idle_ms);
             });
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(RS485_MULTI_HOST_NOTES)
+                    .small()
+                    .color(MUTED)
+                    .weak(),
+            );
         });
     }
 }

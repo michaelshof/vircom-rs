@@ -18,13 +18,13 @@
 //! - `0x36` RS485 idle ms / `0x37` gateway type (0=off) / `0x38` IP Mode
 //! - `0x39` Flow / `0x3a` Dest Mode / `0x3b` Data Bits idx / `0x3c` Transfer Protocol
 //! - `0x3e` DNS / `0x42` Dest host ASCII / `0x60` Reconnect / `0x61` Keepalive
-//! - `0x62` Http Port BE / `0x68` flag byte / `0x69` UDP Group
-//! - `0x6e` capability flags / `0x6f` send-param minutes
+//! - `0x62` Http Port BE / `0x68` Function-of-device capabilities / `0x69` UDP Group
+//! - `0x6e` other flags (still open) / `0x6f` send-param minutes
 //! - `0x67` firmware bias byte — UI `V1.%d` with `%d = byte + 0x17f` (`FUN_0041b300`)
 //! - `0x71` RS485 multi-host wait units (`display_ms = units<<5`; 0=disabled)
 //! - `0x72` bit0 stop bits (0→1, 1→2); UI “restart for no data” = keepalive×5
 //!
-//! Still open: WiFi / multi-dest (More Advanced), most `0x68`/`0x6e` flag bits.
+//! Still open: WiFi / multi-dest (More Advanced), `0x6e` / Function Selection bits.
 
 use anyhow::{Context, Result};
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
@@ -180,12 +180,44 @@ pub struct DeviceRecord {
     pub send_param_min: Option<u8>,
     /// UI “Restart for no data” seconds (= keepalive × 5).
     pub restart_no_data_s: Option<u16>,
+    /// Raw `0x68` — Device Settings “Function of the device” capability bitfield.
     pub flags_0x68: Option<u8>,
+    /// Decoded capability names from `0x68` (firmware-reported; UI checkboxes are disabled).
+    pub device_functions: Vec<&'static str>,
+    /// Raw `0x6e` — still largely unmapped (not the Function-of-device list).
     pub flags_0x6e: Option<u8>,
 }
 
 /// Bias added to record `0x67` for Device Settings `Format("V1.%d")`.
 pub const FIRMWARE_VER_BIAS: u16 = 0x17f;
+
+/// Multi-host / instruction-timeout notes (Waveshare web UI “Muiti-Host Settings”).
+pub const RS485_MULTI_HOST_NOTES: &str = "\
+1. Multi-host is always enabled when Protocol is Modbus TCP to RTU.\n\
+2. Time out is always 0 when Multi-host is disabled.\n\
+3. Time out only can be set as a multiple of 32 ms (web: 32~8000; VirCom UI: 0~8191).";
+
+/// `0x68` bit → Device Settings “Function of the device” label.
+/// Bound in VirCom via DDX_Check `0x406`..=`0x40d` ← members filled from `record[0x68]`
+/// (`FUN_0041b300`); dialog styles are `WS_DISABLED` (capability display, not settings).
+pub const DEVICE_FUNCTION_BITS: [(u8, &'static str); 8] = [
+    (0, "Web Download"),
+    (1, "DNS System"),
+    (2, "REAL_COM Protocol"),
+    (3, "Modbus TCP To RTU"),
+    (4, "Serial Command"),
+    (5, "DHCP Support"),
+    (6, "Storage Extend"),
+    (7, "Multi-TCP Connection"),
+];
+
+pub fn decode_device_functions(flags: u8) -> Vec<&'static str> {
+    DEVICE_FUNCTION_BITS
+        .iter()
+        .filter(|(bit, _)| flags & (1 << bit) != 0)
+        .map(|(_, name)| *name)
+        .collect()
+}
 
 #[derive(Debug, Clone)]
 pub struct FoundDevice {
@@ -572,7 +604,7 @@ pub fn parse_search_reply(from: SocketAddr, data: &[u8]) -> Option<FoundDevice> 
 pub fn print_device(d: &FoundDevice) {
     let r = &d.record;
     println!(
-        "{}\n  name={}  id={}  key={:?}  firmware={}\n  ip={:?}  mask={:?}  gw={:?}  ip_mode={}\n  work_mode={}  transfer={}  dest_mode={}\n  local_port={:?}  dest={:?}:{:?}  dest_host={:?}\n          serial={}  flow={}\n  dns={:?}  http={:?}  keepalive={:?}s  reconnect={:?}s  restart_no_data={:?}s\n  frame_len={:?}  interval={:?}ms  udp_group={:?}  send_param={:?}min\n  rs485  multi_host={:?}  wait={:?}ms  conflict={:?}  gateway={}  idle={:?}ms\n  flags 0x68={:?} 0x6e={:?}\n  raw={} bytes",
+        "{}\n  name={}  id={}  key={:?}  firmware={}\n  ip={:?}  mask={:?}  gw={:?}  ip_mode={}\n  work_mode={}  transfer={}  dest_mode={}\n  local_port={:?}  dest={:?}:{:?}  dest_host={:?}\n          serial={}  flow={}\n  dns={:?}  http={:?}  keepalive={:?}s  reconnect={:?}s  restart_no_data={:?}s\n  frame_len={:?}  interval={:?}ms  udp_group={:?}  send_param={:?}min\n  rs485  multi_host={:?}  wait={:?}ms  conflict={:?}  gateway={}  idle={:?}ms\n  functions({}) [{}]\n  flags 0x68={:?} 0x6e={:?}\n  raw={} bytes",
         d.from,
         r.name.as_deref().unwrap_or("-"),
         r.mac.map(format_mac).unwrap_or_else(|| "-".into()),
@@ -605,6 +637,8 @@ pub fn print_device(d: &FoundDevice) {
         r.rs485_conflict,
         label(r.rs485_gateway_label, r.rs485_gateway),
         r.rs485_idle_ms,
+        r.device_functions.len(),
+        r.device_functions.join(", "),
         r.flags_0x68.map(|b| format!("0x{b:02x}")),
         r.flags_0x6e.map(|b| format!("0x{b:02x}")),
         d.raw.len(),
@@ -710,6 +744,11 @@ pub fn parse_device_record(p: &[u8]) -> DeviceRecord {
         send_param_min: p.get(0x6f).copied(),
         restart_no_data_s: keepalive_s.map(|k| u16::from(k) * 5),
         flags_0x68: p.get(0x68).copied(),
+        device_functions: p
+            .get(0x68)
+            .copied()
+            .map(decode_device_functions)
+            .unwrap_or_default(),
         flags_0x6e: p.get(0x6e).copied(),
     }
 }
